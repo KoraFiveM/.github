@@ -4,8 +4,8 @@
 Usage: lint_lua.py <syntax|prints|strings> [--fail] [root]
 
 syntax   luac -p on every .lua file (CfxLua backtick hashes, `+=` and `?.` are normalised first).
-prints   raw print( outside test/ and tools/ (append `-- print-ok` to allow a line, or put
-         `-- print-ok-file` in the first 10 lines for console-command output files).
+prints   raw print( outside test/ and tools/. Allow a line with `-- print-ok`, or list intentional
+         console output in test/print_allowlist.txt as `path[:reason]` (trailing / = folder).
 strings  hard-coded player-facing text in notify calls (warning only, never fails).
 
 Annotations are printed for GitHub Actions. Exit code is 1 only with --fail (or always for syntax).
@@ -64,15 +64,29 @@ def syntax(root, fail):
 PRINT_RE = re.compile(r"^(?!\s*--).*(?<![\w.:])print\s*\(")
 
 
+def load_allowlist(root):
+    """test/print_allowlist.txt: one `path[:reason]` per line; a trailing / allows a folder."""
+    allow = []
+    try:
+        for line in read(os.path.join(root, "test", "print_allowlist.txt")).splitlines():
+            line = line.strip()
+            if line and not line.startswith("#"):
+                allow.append(line.split(":", 1)[0].strip())
+    except OSError:
+        pass
+    return allow
+
+
 def prints(root, fail):
     count = 0
+    allow = load_allowlist(root)
     for path in lua_files(root, SKIP_DIRS):
         rel = os.path.relpath(path, root)
         if re.search(r"(^|/)[^/]*(_test|\.test|test_)[^/]*\.lua$", rel):
             continue
-        lines = read(path).splitlines()
-        if any("print-ok-file" in l for l in lines[:10]):
+        if any(rel == a or (a.endswith("/") and rel.startswith(a)) for a in allow):
             continue
+        lines = read(path).splitlines()
         for lineno, line in enumerate(lines, 1):
             if "print-ok" in line or not PRINT_RE.match(line):
                 continue
