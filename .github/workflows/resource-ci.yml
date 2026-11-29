@@ -30,7 +30,7 @@ jobs:
           repository: KoraFiveM/.github
           path: .kora-ci
       - name: Install Lua
-        run: sudo apt-get install -y --no-install-recommends lua5.4
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends lua5.4
       - name: fxmanifest, licence and debug flags
         run: python3 -I .kora-ci/scripts/check_manifest.py .
       - name: Lua syntax
