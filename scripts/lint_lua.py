@@ -4,7 +4,8 @@
 Usage: lint_lua.py <syntax|prints|strings> [--fail] [root]
 
 syntax   luac -p on every .lua file (CfxLua backtick hashes, `+=` and `?.` are normalised first).
-prints   raw print( outside test/ and tools/ (append `-- print-ok` to allow a line).
+prints   raw print( outside test/ and tools/ (append `-- print-ok` to allow a line, or put
+         `-- print-ok-file` in the first 10 lines for console-command output files).
 strings  hard-coded player-facing text in notify calls (warning only, never fails).
 
 Annotations are printed for GitHub Actions. Exit code is 1 only with --fail (or always for syntax).
@@ -69,7 +70,10 @@ def prints(root, fail):
         rel = os.path.relpath(path, root)
         if re.search(r"(^|/)[^/]*(_test|\.test|test_)[^/]*\.lua$", rel):
             continue
-        for lineno, line in enumerate(read(path).splitlines(), 1):
+        lines = read(path).splitlines()
+        if any("print-ok-file" in l for l in lines[:10]):
+            continue
+        for lineno, line in enumerate(lines, 1):
             if "print-ok" in line or not PRINT_RE.match(line):
                 continue
             count += 1
