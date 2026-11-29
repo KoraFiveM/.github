@@ -1,0 +1,33 @@
+# Reusable: tag vX.Y.Z -> verify manifest version -> zip -> GitHub Release.
+# Caller (.github/workflows/release.yml):
+#
+#   name: Release
+#   on: { push: { tags: ['v*'] } }
+#   permissions: { contents: write }
+#   jobs:
+#     release:
+#       uses: KoraFiveM/.github/.github/workflows/resource-release.yml@main
+name: Resource release
+
+on:
+  workflow_call:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: KoraFiveM/.github
+          path: .kora-ci
+      - name: Manifest version must equal the tag
+        run: python3 -I .kora-ci/scripts/check_manifest.py --tag "$GITHUB_REF_NAME" .
+      - name: Zip and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .kora-ci/scripts/package_release.sh "$GITHUB_REF_NAME" "${{ github.event.repository.name }}"

@@ -1,0 +1,44 @@
+# Reusable: release-please in manifest mode. It opens/updates a release PR from conventional
+# commits; merging that PR creates the tag + GitHub Release, and this workflow attaches the zip.
+# Needs release-please-config.json and .release-please-manifest.json in the caller repo
+# (see templates/). Caller (.github/workflows/release-please.yml):
+#
+#   name: Release Please
+#   on: { push: { branches: [main] } }
+#   permissions: { contents: write, pull-requests: write }
+#   jobs:
+#     release:
+#       uses: KoraFiveM/.github/.github/workflows/release-please.yml@main
+name: Release Please
+
+on:
+  workflow_call:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: googleapis/release-please-action@v4
+        id: rp
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+      - uses: actions/checkout@v4
+        if: ${{ steps.rp.outputs.release_created }}
+        with:
+          ref: ${{ steps.rp.outputs.tag_name }}
+      - uses: actions/checkout@v4
+        if: ${{ steps.rp.outputs.release_created }}
+        with:
+          repository: KoraFiveM/.github
+          path: .kora-ci
+      - name: Attach the resource zip
+        if: ${{ steps.rp.outputs.release_created }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .kora-ci/scripts/package_release.sh "${{ steps.rp.outputs.tag_name }}" "${{ github.event.repository.name }}"
