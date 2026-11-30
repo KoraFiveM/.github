@@ -9,7 +9,8 @@ name="$2"
 zip_file="${name}-${tag}.zip"
 
 git archive --format=zip --prefix="${name}/" -o "${zip_file}" HEAD -- . \
-    ':(exclude).github' ':(exclude)test' ':(exclude)tests' ':(exclude)tools' ':(exclude).kora-ci'
+    ':(exclude).github' ':(exclude).workspace' ':(exclude)test' ':(exclude)tests' ':(exclude)tools' \
+    ':(exclude).kora-ci'
 
 if gh release view "${tag}" >/dev/null 2>&1; then
     gh release upload "${tag}" "${zip_file}" --clobber

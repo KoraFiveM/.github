@@ -6,7 +6,7 @@
 #   jobs:
 #     ci:
 #       uses: KoraFiveM/.github/.github/workflows/resource-ci.yml@main
-#       # with: { tests_required: true }   # once test/run.sh passes: make test failures fail CI
+#       # with: { tests_required: true }   # once .workspace/test/run.sh (or test/run.sh) passes: make test failures fail CI
 name: Resource CI
 
 on:
@@ -17,11 +17,11 @@ on:
         type: boolean
         default: false
       tests_required:
-        description: Fail CI when the resource's own test/run.sh fails. Off by default (failures are reported as warnings) until each suite is repaired.
+        description: Fail CI when the resource's own .workspace/test/run.sh (or test/run.sh) fails. Off by default (failures are reported as warnings) until each suite is repaired.
         type: boolean
         default: false
       test_siblings:
-        description: Space-separated KoraFiveM repositories cloned next to this one for its tests (test/siblings.txt adds more).
+        description: Space-separated KoraFiveM repositories cloned next to this one for its tests (.workspace/test/siblings.txt or test/siblings.txt adds more).
         type: string
         default: kora_lib
 
@@ -58,7 +58,7 @@ jobs:
           version: v2.6.0
           args: --check .
 
-  # The resource's own smoke tests (test/run.sh or tests/run.sh), with the resources they load checked out
+  # The resource's own smoke tests (.workspace/test/run.sh, test/run.sh or tests/run.sh), with the resources they load checked out
   # beside it, as on a server. Warn-only unless the caller sets tests_required: true.
   tests:
     runs-on: ubuntu-latest
@@ -73,11 +73,13 @@ jobs:
         id: detect
         shell: bash
         run: |
-          for e in test/run.sh tests/run.sh; do
+          for e in .workspace/test/run.sh test/run.sh tests/run.sh; do
             if [ -f "$RES/$e" ]; then echo "entry=$e" >> "$GITHUB_OUTPUT"; break; fi
           done
           sib="${{ inputs.test_siblings }}"
-          if [ -f "$RES/test/siblings.txt" ]; then sib="$sib $(grep -v '^#' "$RES/test/siblings.txt" | xargs)"; fi
+          for f in .workspace/test/siblings.txt test/siblings.txt; do
+            if [ -f "$RES/$f" ]; then sib="$sib $(grep -v '^#' "$RES/$f" | xargs)"; break; fi
+          done
           echo "siblings=$(printf '%s\n' $sib | sort -u | grep -vxF '${{ github.event.repository.name }}' | xargs)" >> "$GITHUB_OUTPUT"
       - name: Install Lua
         if: steps.detect.outputs.entry
