@@ -6,6 +6,7 @@
 #   jobs:
 #     ci:
 #       uses: KoraFiveM/.github/.github/workflows/resource-ci.yml@main
+#       # with: { tests_required: true }   # once test/run.sh passes: make test failures fail CI
 name: Resource CI
 
 on:
@@ -15,6 +16,14 @@ on:
         description: Fail (instead of warn) on raw print() outside tests/tools.
         type: boolean
         default: false
+      tests_required:
+        description: Fail CI when the resource's own test/run.sh fails. Off by default (failures are reported as warnings) until each suite is repaired.
+        type: boolean
+        default: false
+      test_siblings:
+        description: Space-separated KoraFiveM repositories cloned next to this one for its tests (test/siblings.txt adds more).
+        type: string
+        default: kora_lib
 
 permissions:
   contents: read
@@ -48,3 +57,46 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
           version: v2.6.0
           args: --check .
+
+  # The resource's own smoke tests (test/run.sh or tests/run.sh), with the resources they load checked out
+  # beside it, as on a server. Warn-only unless the caller sets tests_required: true.
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      RES: res/${{ github.event.repository.name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: res/${{ github.event.repository.name }}
+      - name: Find the test runner
+        id: detect
+        shell: bash
+        run: |
+          for e in test/run.sh tests/run.sh; do
+            if [ -f "$RES/$e" ]; then echo "entry=$e" >> "$GITHUB_OUTPUT"; break; fi
+          done
+          sib="${{ inputs.test_siblings }}"
+          if [ -f "$RES/test/siblings.txt" ]; then sib="$sib $(grep -v '^#' "$RES/test/siblings.txt" | xargs)"; fi
+          echo "siblings=$(printf '%s\n' $sib | sort -u | grep -vxF '${{ github.event.repository.name }}' | xargs)" >> "$GITHUB_OUTPUT"
+      - name: Install Lua
+        if: steps.detect.outputs.entry
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends lua5.4
+      - name: Check out the resources the tests load
+        if: steps.detect.outputs.entry
+        shell: bash
+        run: |
+          for r in ${{ steps.detect.outputs.siblings }}; do
+            git clone -q --depth 1 "https://github.com/KoraFiveM/$r.git" "res/$r"
+          done
+          ln -s res '[test]'; ln -s res '[pre]'   # layouts some suites expect
+      - name: Run the tests${{ !inputs.tests_required && ' (warn-only)' || '' }}
+        if: steps.detect.outputs.entry
+        shell: bash
+        working-directory: ${{ env.RES }}
+        env:
+          LUA: lua
+        run: |
+          if timeout 600 bash "${{ steps.detect.outputs.entry }}"; then exit 0; fi
+          if [ "${{ inputs.tests_required }}" = "true" ]; then exit 1; fi
+          echo "::warning title=Resource tests failing::${{ steps.detect.outputs.entry }} failed. This is a warning only; set tests_required: true in ci.yml once the suite passes."
