@@ -1,0 +1,50 @@
+# Reusable CI for Kora resources. Caller (6 lines, .github/workflows/ci.yml):
+#
+#   name: CI
+#   on: [push, pull_request]
+#   permissions: { contents: read }
+#   jobs:
+#     ci:
+#       uses: KoraFiveM/.github/.github/workflows/resource-ci.yml@main
+name: Resource CI
+
+on:
+  workflow_call:
+    inputs:
+      fail_on_print:
+        description: Fail (instead of warn) on raw print() outside tests/tools.
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: KoraFiveM/.github
+          path: .kora-ci
+      - name: Install Lua
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends lua5.4
+      - name: fxmanifest, licence and debug flags
+        run: python3 -I .kora-ci/scripts/check_manifest.py .
+      - name: Lua syntax
+        run: python3 -I .kora-ci/scripts/lint_lua.py syntax .
+      - name: Raw print()
+        run: python3 -I .kora-ci/scripts/lint_lua.py prints ${{ inputs.fail_on_print && '--fail' || '' }} .
+      - name: Hard-coded strings (warn-only)
+        run: python3 -I .kora-ci/scripts/lint_lua.py strings .
+      - name: Duplicate provides
+        run: python3 -I .kora-ci/scripts/check_provides.py .
+      - name: StyLua (warn-only)
+        uses: JohnnyMorganz/stylua-action@v4
+        continue-on-error: true
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          version: v2.6.0
+          args: --check .

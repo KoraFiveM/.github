@@ -1,0 +1,5 @@
+name: Release
+on: { push: { tags: ['v*'] } }
+permissions: { contents: write }
+jobs:
+  release: { uses: KoraFiveM/.github/.github/workflows/resource-release.yml@main }
