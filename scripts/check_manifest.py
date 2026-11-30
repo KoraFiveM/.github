@@ -120,7 +120,7 @@ DEBUG_ON = re.compile(r"^\s*(?:Config\.)?[Dd]ebug\s*=\s*true\b")
 def check_debug(root):
     for path in glob.glob(os.path.join(root, "**", "*.lua"), recursive=True):
         rel = os.path.relpath(path, root)
-        if rel.split(os.sep)[0] in ("test", "tests", "tools", "node_modules", ".git"):
+        if rel.split(os.sep)[0] in (".workspace", "test", "tests", "tools", "node_modules", ".git"):
             continue
         base = os.path.basename(path)
         if not re.search(r"config|settings", rel, flags=re.I) and base != "config.lua":

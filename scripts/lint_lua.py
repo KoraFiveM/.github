@@ -4,8 +4,9 @@
 Usage: lint_lua.py <syntax|prints|strings> [--fail] [root]
 
 syntax   luac -p on every .lua file (CfxLua backtick hashes, `+=` and `?.` are normalised first).
-prints   raw print( outside test/ and tools/. Allow a line with `-- print-ok`, or list intentional
-         console output in test/print_allowlist.txt as `path[:reason]` (trailing / = folder).
+prints   raw print( outside .workspace/, test/ and tools/. Allow a line with `-- print-ok`, or list
+         intentional console output in .workspace/test/print_allowlist.txt (or the older
+         test/print_allowlist.txt) as `path[:reason]` (trailing / = folder).
 strings  hard-coded player-facing text in notify calls (warning only, never fails).
 
 Annotations are printed for GitHub Actions. Exit code is 1 only with --fail (or always for syntax).
@@ -16,7 +17,7 @@ import shutil
 import subprocess
 import sys
 
-SKIP_DIRS = {".git", "node_modules", "dist", "build", "test", "tests", "tools", "vendor", "upstream"}
+SKIP_DIRS = {".git", ".workspace", "node_modules", "dist", "build", "test", "tests", "tools", "vendor", "upstream"}
 SKIP_DIRS_SYNTAX = {".git", "node_modules"}
 
 
@@ -65,15 +66,19 @@ PRINT_RE = re.compile(r"^(?!\s*--).*(?<![\w.:])print\s*\(")
 
 
 def load_allowlist(root):
-    """test/print_allowlist.txt: one `path[:reason]` per line; a trailing / allows a folder."""
+    """.workspace/test/print_allowlist.txt (or test/print_allowlist.txt): one `path[:reason]` per line;
+    a trailing / allows a folder."""
     allow = []
-    try:
-        for line in read(os.path.join(root, "test", "print_allowlist.txt")).splitlines():
+    for rel in ((".workspace", "test", "print_allowlist.txt"), ("test", "print_allowlist.txt")):
+        try:
+            text = read(os.path.join(root, *rel))
+        except OSError:
+            continue
+        for line in text.splitlines():
             line = line.strip()
             if line and not line.startswith("#"):
                 allow.append(line.split(":", 1)[0].strip())
-    except OSError:
-        pass
+        break
     return allow
 
 
