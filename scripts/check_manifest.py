@@ -100,11 +100,14 @@ def check_manifest(root, tag):
         wanted = tag[1:] if tag.startswith("v") else tag
         if version != wanted:
             err("fxmanifest.lua", f"manifest version '{version}' does not match tag '{tag}'")
-        vfile = os.path.join(root, "version.txt")
-        if os.path.isfile(vfile):
-            with open(vfile, encoding="utf-8") as fh:
-                if fh.read().strip() != wanted:
-                    err("version.txt", f"version.txt does not match tag '{tag}'")
+        # version.txt: repo root first, then .workspace/ (both layouts accepted).
+        for rel in ("version.txt", os.path.join(".workspace", "version.txt")):
+            vfile = os.path.join(root, rel)
+            if os.path.isfile(vfile):
+                with open(vfile, encoding="utf-8") as fh:
+                    if fh.read().strip() != wanted:
+                        err(rel, f"{rel} does not match tag '{tag}'")
+                break
 
 
 def check_files(root):
