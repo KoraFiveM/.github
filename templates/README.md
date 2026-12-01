@@ -3,7 +3,7 @@
 To roll out release-please to a resource repo:
 
 1. Copy `release-please-config.json` and `.release-please-manifest.json` to the repo root.
-2. Wrap the version line in `fxmanifest.lua` (and `version.txt` for `kora_lib`) with markers so release-please can bump it,
+2. Wrap the version line in `fxmanifest.lua` (and `version.txt` or `.workspace/version.txt` for `kora_lib`) with markers so release-please can bump it,
    keeping the version declaration on its own line:
 
    ```lua
